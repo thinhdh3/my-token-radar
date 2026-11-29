@@ -54,7 +54,7 @@ export interface FarmBudget {
 }
 
 export interface RankedRadarRow extends BoardRow {
-  bucket: 'watchlist' | 'early' | 'offlist';
+  bucket: 'watchlist' | 'early';
   category: string;
   chains: string[];
   tvl_usd: number;
@@ -89,6 +89,24 @@ export interface LiveCompSummary {
   change_7d: number | null;
   age_days: number | null;
   ratio: number | null;
+}
+
+export interface SubProtocolSummary {
+  slug: string;
+  name: string;
+  category: string;
+  chains: string[];
+  tvl_usd: number;
+  change_7d: number | null;
+  age_days: number | null;
+  note: string;
+}
+
+export interface CalibScatterPoint {
+  x: number; // log10(tvl_usd)
+  y: number; // log10(mcap_usd)
+  name: string;
+  cat: string;
 }
 
 export interface ExcludedSummary {
@@ -130,7 +148,7 @@ export interface RadarPayload {
     ranked: number;
     watchlist: number;
     early: number;
-    offlist: number;
+    subprotocols: number;
     live: number;
     live_calibrated: number;
     excluded: number;
@@ -143,18 +161,23 @@ export interface RadarPayload {
     w_g: number;
     w_a: number;
     loo_ln_rmse: number;
+    starter_ln_rmse: number;
     naive_ln_rmse: number;
     loo_mdape_pct: number;
+    starter_mdape_pct: number;
     naive_mdape_pct: number;
     loo_within_2x_pct: number;
     loo_within_3x_pct: number;
+    starter_within_3x_pct: number;
     naive_within_3x_pct: number;
     bear_mult: number;
     bull_mult: number;
+    calib_points: CalibScatterPoint[];
     categories: CategoryFitRow[];
     age_buckets: AgeHazardBucket[];
   };
   rows: RankedRadarRow[];
+  subprotocols_sample: SubProtocolSummary[];
   live_sample: LiveCompSummary[];
   excluded_sample: ExcludedSummary[];
 }
@@ -385,11 +408,14 @@ function fitOlsAndShrinkage(points: readonly CalibPoint[], shrinkK: number): {
  */
 function runLooValidation(points: readonly CalibPoint[]): {
   loo_ln_rmse: number;
+  starter_ln_rmse: number;
   naive_ln_rmse: number;
   loo_mdape_pct: number;
+  starter_mdape_pct: number;
   naive_mdape_pct: number;
   loo_within_2x_pct: number;
   loo_within_3x_pct: number;
+  starter_within_3x_pct: number;
   naive_within_3x_pct: number;
   bear_mult: number;
   bull_mult: number;
@@ -397,6 +423,8 @@ function runLooValidation(points: readonly CalibPoint[]): {
   const n = points.length;
   const logErrors: number[] = [];
   const apeList: number[] = [];
+  const starterLogErrors: number[] = [];
+  const starterApeList: number[] = [];
   const naiveLogErrors: number[] = [];
   const naiveApeList: number[] = [];
 
@@ -407,41 +435,51 @@ function runLooValidation(points: readonly CalibPoint[]): {
     const delta = catStats.get(test.category)?.delta ?? 0;
     const yHat = alpha + beta * test.x + delta + W_G * test.g + W_A * test.a;
     const predMcap = Math.exp(yHat);
-    const err = test.y - yHat; // actual - predicted in log space
+    const err = test.y - yHat;
     logErrors.push(err);
     apeList.push(Math.abs(predMcap - test.mcap) / test.mcap);
 
-    // Naive baseline: leave-one-out category median MCap/TVL multiple (fallback to global median)
+    const allRatios = train.map((p) => p.mcap / p.tvl).sort((a, b) => a - b);
+    const globalMult = quantileSorted(allRatios, 0.5);
+    const starterPred = Math.max(1, test.tvl * globalMult);
+    starterLogErrors.push(test.y - Math.log(starterPred));
+    starterApeList.push(Math.abs(starterPred - test.mcap) / test.mcap);
+
     const catRatios = train
       .filter((p) => p.category === test.category)
       .map((p) => p.mcap / p.tvl)
       .sort((a, b) => a - b);
-    const allRatios = train.map((p) => p.mcap / p.tvl).sort((a, b) => a - b);
-    const mult = catRatios.length >= 2 ? quantileSorted(catRatios, 0.5) : quantileSorted(allRatios, 0.5);
-    const naivePred = Math.max(1, test.tvl * mult);
+    const catMult = catRatios.length >= 2 ? quantileSorted(catRatios, 0.5) : globalMult;
+    const naivePred = Math.max(1, test.tvl * catMult);
     naiveLogErrors.push(test.y - Math.log(naivePred));
     naiveApeList.push(Math.abs(naivePred - test.mcap) / test.mcap);
   }
 
   const sqMean = logErrors.reduce((s, e) => s + e * e, 0) / n;
+  const starterSqMean = starterLogErrors.reduce((s, e) => s + e * e, 0) / n;
   const naiveSqMean = naiveLogErrors.reduce((s, e) => s + e * e, 0) / n;
   const sortedErrors = [...logErrors].sort((a, b) => a - b);
   const sortedApes = [...apeList].sort((a, b) => a - b);
+  const sortedStarterApes = [...starterApeList].sort((a, b) => a - b);
   const sortedNaiveApes = [...naiveApeList].sort((a, b) => a - b);
 
   const ln2 = Math.log(2);
   const ln3 = Math.log(3);
   const within2x = logErrors.filter((e) => Math.abs(e) <= ln2).length;
   const within3x = logErrors.filter((e) => Math.abs(e) <= ln3).length;
+  const starterWithin3x = starterLogErrors.filter((e) => Math.abs(e) <= ln3).length;
   const naiveWithin3x = naiveLogErrors.filter((e) => Math.abs(e) <= ln3).length;
 
   return {
     loo_ln_rmse: roundN(Math.sqrt(sqMean), 3),
+    starter_ln_rmse: roundN(Math.sqrt(starterSqMean), 3),
     naive_ln_rmse: roundN(Math.sqrt(naiveSqMean), 3),
     loo_mdape_pct: roundN(quantileSorted(sortedApes, 0.5) * 100, 1),
+    starter_mdape_pct: roundN(quantileSorted(sortedStarterApes, 0.5) * 100, 1),
     naive_mdape_pct: roundN(quantileSorted(sortedNaiveApes, 0.5) * 100, 1),
     loo_within_2x_pct: roundN((within2x / n) * 100, 1),
     loo_within_3x_pct: roundN((within3x / n) * 100, 1),
+    starter_within_3x_pct: roundN((starterWithin3x / n) * 100, 1),
     naive_within_3x_pct: roundN((naiveWithin3x / n) * 100, 1),
     bear_mult: roundN(Math.exp(quantileSorted(sortedErrors, 0.25)), 2),
     bull_mult: roundN(Math.exp(quantileSorted(sortedErrors, 0.75)), 2),
@@ -788,11 +826,24 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     });
 
   const { alpha, beta, catStats } = fitOlsAndShrinkage(calibPoints, SHRINK_K);
+  const alphaFit = roundN(alpha, 6);
+  const betaFit = roundN(beta, 6);
   const loo = runLooValidation(calibPoints);
 
-  const prePool: Array<{ proto: SnapshotProtocol; bucket: 'watchlist' | 'early' | 'offlist' }> = [
+  const calibScatter: CalibScatterPoint[] = liveNonCex
+    .filter((p) => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0)
+    .map((p) => ({
+      x: roundN(Math.log10(p.tvl_usd), 3),
+      y: roundN(Math.log10(p.mcap_usd!), 3),
+      name: p.name,
+      cat: p.category ?? 'Uncategorized',
+    }))
+    .sort((a, b) => a.x - b.x || a.name.localeCompare(b.name));
+
+  // Rank only standalone pre-token protocols (40 Watchlist + 138 Early <$50M = 178 rows).
+  // Isolate the 20 >=$50M off-watchlist sub-protocols (excluded by DefiLlama parentProtocol) into their own audit tab.
+  const prePool: Array<{ proto: SnapshotProtocol; bucket: 'watchlist' | 'early' }> = [
     ...watchlistRows.map((proto) => ({ proto, bucket: 'watchlist' as const })),
-    ...offlistRows.map((proto) => ({ proto, bucket: 'offlist' as const })),
     ...earlyRows.map((proto) => ({ proto, bucket: 'early' as const })),
   ];
 
@@ -826,13 +877,14 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
   const scored: Omit<RankedRadarRow, 'rank'>[] = prePool.map(({ proto, bucket }) => {
     const category = proto.category ?? 'Uncategorized';
     const ageDays = computeAgeDays(proto.listed_at, asOfMs);
-    const lnBase = alpha + beta * Math.log(Math.max(1, proto.tvl_usd));
+    const chgStored = proto.change_7d !== null ? roundN(proto.change_7d, 4) : null;
     const cStat = catStats.get(category);
-    const catDelta = cStat ? cStat.delta : 0;
+    const catDeltaFit = cStat ? roundN(cStat.delta, 6) : 0;
     const catN = cStat ? cStat.n : 0;
-    const momAdj = W_G * momentumTerm(proto.change_7d);
+    const lnBase = alphaFit + betaFit * Math.log(Math.max(1, proto.tvl_usd));
+    const momAdj = W_G * momentumTerm(chgStored);
     const ageAdj = W_A * ageTerm(ageDays);
-    const lnTotal = lnBase + catDelta + momAdj + ageAdj;
+    const lnTotal = lnBase + catDeltaFit + momAdj + ageAdj;
 
     const implied = clamp(Math.round(Math.exp(lnTotal)), 1, MAX_IMPLIED_USD);
     const bearUsd = Math.max(1, Math.round(implied * loo.bear_mult));
@@ -840,7 +892,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
 
     const bIdx = ageBucketIndex(ageDays);
     const baseHaz = ageBuckets[bIdx]!.hazard_12m;
-    const momNudge = proto.change_7d !== null ? clamp(proto.change_7d / 1000, -0.03, 0.04) : 0;
+    const momNudge = chgStored !== null ? clamp(chgStored / 1000, -0.03, 0.04) : 0;
     const launchOdds = roundN(clamp(baseHaz + momNudge, 0.15, 0.75), 3);
     const evUsd = Math.max(1, Math.round(implied * launchOdds));
 
@@ -856,7 +908,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       category,
       chains: proto.chains,
       tvl_usd: proto.tvl_usd,
-      change_7d: proto.change_7d !== null ? roundN(proto.change_7d, 2) : null,
+      change_7d: chgStored,
       listed_at: proto.listed_at,
       age_days: ageDays,
       bear_usd: bearUsd,
@@ -865,12 +917,12 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       ev_usd: evUsd,
       age_bucket: AGE_BUCKET_LABELS[bIdx]!,
       terms: {
-        ln_base: roundN(lnBase, 4),
-        cat_delta: roundN(catDelta, 4),
+        ln_base: roundN(lnBase, 6),
+        cat_delta: catDeltaFit,
         cat_n: catN,
-        mom_adj: roundN(momAdj, 4),
-        age_adj: roundN(ageAdj, 4),
-        ln_total: roundN(lnTotal, 4),
+        mom_adj: roundN(momAdj, 6),
+        age_adj: roundN(ageAdj, 6),
+        ln_total: roundN(lnTotal, 6),
       },
       budget,
       comps,
@@ -926,8 +978,21 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     }))
     .sort((a, b) => b.tvl_usd - a.tvl_usd || a.slug.localeCompare(b.slug));
 
+  const subprotocolSummaries: SubProtocolSummary[] = offlistRows
+    .map((p) => ({
+      slug: p.slug,
+      name: p.name,
+      category: p.category ?? 'Uncategorized',
+      chains: p.chains,
+      tvl_usd: p.tvl_usd,
+      change_7d: p.change_7d !== null ? roundN(p.change_7d, 2) : null,
+      age_days: computeAgeDays(p.listed_at, asOfMs),
+      note: 'Parent-token risk: ≥$50M TVL omitted from DefiLlama watchlist due to parentProtocol',
+    }))
+    .sort((a, b) => b.tvl_usd - a.tvl_usd || a.slug.localeCompare(b.slug));
+
   const radar: RadarPayload = {
-    model_id: 'radar-eb-pl-v1',
+    model_id: 'radar-eb-pl-v2',
     as_of: snapshot.as_of,
     source: snapshot.source,
     floor_usd: snapshot.floor_usd,
@@ -936,23 +1001,25 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       ranked: rankedRows.length,
       watchlist: watchlistRows.length,
       early: earlyRows.length,
-      offlist: offlistRows.length,
+      subprotocols: offlistRows.length,
       live: liveRows.length,
       live_calibrated: calibPoints.length,
       excluded: excludedRows.length,
       exclusion_reasons: reasonCounts,
     },
     fit: {
-      alpha: roundN(alpha, 4),
-      beta: roundN(beta, 4),
+      alpha: alphaFit,
+      beta: betaFit,
       shrink_k: SHRINK_K,
       w_g: W_G,
       w_a: W_A,
       ...loo,
+      calib_points: calibScatter,
       categories: categoryTable,
       age_buckets: ageBuckets,
     },
     rows: rankedRows,
+    subprotocols_sample: subprotocolSummaries,
     live_sample: liveSummaries.filter((p) => p.mcap_usd !== null && p.mcap_usd > 0),
     excluded_sample: excludedSummaries,
   };

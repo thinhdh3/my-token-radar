@@ -83,8 +83,8 @@ function main(): void {
   writeFileSync(join(outputDir, 'dossier.json'), dossierBytes);
 
   process.stdout.write(
-    `token-radar: ${radar.counts.total} protocols audited -> ${radar.counts.ranked} ranked (${radar.counts.watchlist}/40 watchlist + ${radar.counts.early} early <$50M + ${radar.counts.offlist} off-list >=$50M; ${radar.counts.live} live, ${radar.counts.excluded} excluded)\n` +
-      `token-radar: LOO-CV ln-RMSE ${radar.fit.loo_ln_rmse} (vs naive ${radar.fit.naive_ln_rmse}), within-3x ${radar.fit.loo_within_3x_pct}%, MdAPE ${radar.fit.loo_mdape_pct}%\n` +
+    `token-radar: ${radar.counts.total} protocols audited -> ${radar.counts.ranked} standalone ranked (${radar.counts.watchlist}/40 watchlist + ${radar.counts.early} early <$50M; ${radar.counts.subprotocols} sub-protocols >=$50M isolated, ${radar.counts.live} live, ${radar.counts.excluded} excluded)\n` +
+      `token-radar: LOO-CV ln-RMSE ${radar.fit.loo_ln_rmse} (vs global ratio ${radar.fit.starter_ln_rmse}, cat ratio ${radar.fit.naive_ln_rmse}), within-3x ${radar.fit.loo_within_3x_pct}% (vs ${radar.fit.starter_within_3x_pct}%), MdAPE ${radar.fit.loo_mdape_pct}%\n` +
       `token-radar: wrote board.json, data.js, dashboard/ (${dashFiles.length} files), screenshots/ (${shotFiles.length} images), dossier.json (${dossierBytes.length} bytes)\n`,
   );
 }

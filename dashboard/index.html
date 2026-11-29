@@ -1,150 +1,77 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Token Launch Radar — Pre-Token Valuation &amp; Farm Desk</title>
-  <link rel="stylesheet" href="app.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token Launch Radar — Pre-Token Valuation &amp; Farm Desk</title>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <div class="page-shell">
-    <header class="masthead">
-      <div class="masthead-top">
-        <div class="brand-block">
-          <div class="eyebrow">
-            <span class="badge-pill badge-ink" id="model-badge">radar-eb-pl-v1</span>
-            <span class="sep-dot">&bull;</span>
-            <span id="as-of-label">Snapshot —</span>
-            <span class="sep-dot">&bull;</span>
-            <span>Pre-Token Launch Valuation &amp; Execution Desk</span>
-          </div>
-          <h1 class="brand-title">Token Launch Radar</h1>
-          <p class="brand-sub">
-            Empirical Bayes category-shrunk power-law valuation calibrated on live DeFi tokens, paired with chain-aware costed farm playbooks for protocols that record no token in the sealed snapshot.
-          </p>
-        </div>
-        <div class="methodology-card">
-          <div class="meth-head">
-            <span class="meth-title">Calibrated Valuation Formula</span>
-            <button type="button" class="btn-ghost" id="btn-toggle-model" aria-expanded="false">Model &amp; LOO-CV Diagnostics</button>
-          </div>
-          <code class="formula-line" id="formula-line">Implied = exp(&alpha; + &beta;&middot;ln(TVL) + &delta;_cat + w_g&middot;g_7d + w_a&middot;age)</code>
-          <div class="meth-meta" id="meth-meta">Fitted dynamically on sealed snapshot comparables; zero hardcoded protocol names.</div>
-        </div>
-      </div>
-
-      <div class="audit-strip" aria-label="Snapshot Universe Accounting">
-        <div class="audit-head">
-          <span class="audit-title" id="audit-total-label">Universe Audit: 758 / 758 Protocols Accounted</span>
-          <span class="audit-note">Watchlist ($50M+ floor) + clean pre-token discoveries ranked; trading tokens &amp; wrapped/staked/bridge derivatives isolated</span>
-        </div>
-        <div class="audit-bar" id="audit-bar"></div>
-        <div class="audit-legend" id="audit-legend"></div>
-      </div>
-
-      <section class="kpi-grid" id="kpi-grid" aria-label="Key Radar Metrics"></section>
-
-      <section class="diagnostics-drawer hidden" id="diagnostics-drawer" aria-label="Model Calibration Diagnostics">
-        <div class="diag-grid">
-          <div class="diag-panel">
-            <h3>Leave-One-Out Cross-Validation (Live Non-CEX)</h3>
-            <p class="diag-desc">Each live protocol is held out; OLS slope &amp; Empirical Bayes category shrinkage (k=20) refit on n&minus;1 peers.</p>
-            <table class="mini-table" id="loo-table"></table>
-          </div>
-          <div class="diag-panel">
-            <h3>Empirical Bayes Category Multipliers (&delta;<sub>cat</sub>)</h3>
-            <p class="diag-desc">Sparse categories shrink smoothly toward 1.00&times; to prevent small-sample overfitting.</p>
-            <div class="scroll-mini"><table class="mini-table" id="cat-fit-table"></table></div>
-          </div>
-          <div class="diag-panel">
-            <h3>12-Month Launch Hazard by Tracked Age</h3>
-            <p class="diag-desc">Monotone survival S(age) across DefiLlama cohorts estimates forward 12m launch odds.</p>
-            <table class="mini-table" id="hazard-table"></table>
-          </div>
-        </div>
-      </section>
-    </header>
-
-    <section class="controls-bar" aria-label="Board Filters and Sorting">
-      <div class="scope-tabs" id="scope-tabs" role="tablist">
-        <button type="button" class="scope-tab active" data-scope="all" role="tab" aria-selected="true">All Pre-Token <span class="tab-count" id="cnt-all">0</span></button>
-        <button type="button" class="scope-tab" data-scope="watchlist" role="tab" aria-selected="false">Watchlist &ge;$50M <span class="tab-count" id="cnt-watch">0</span></button>
-        <button type="button" class="scope-tab" data-scope="early" role="tab" aria-selected="false">Early &lt;$50M <span class="tab-count" id="cnt-early">0</span></button>
-        <button type="button" class="scope-tab" data-scope="offlist" role="tab" aria-selected="false">Off-List &ge;$50M <span class="tab-count" id="cnt-off">0</span></button>
-        <button type="button" class="scope-tab" data-scope="live" role="tab" aria-selected="false">Live Comps <span class="tab-count" id="cnt-live">0</span></button>
-        <button type="button" class="scope-tab" data-scope="excluded" role="tab" aria-selected="false">Excluded Audit <span class="tab-count" id="cnt-excl">0</span></button>
-      </div>
-
-      <div class="filter-inputs">
-        <label class="control-field">
-          <span class="field-label">Search</span>
-          <input type="search" id="filter-search" placeholder="Protocol, slug, chain, strategy..." autocomplete="off">
-        </label>
-        <label class="control-field">
-          <span class="field-label">Category</span>
-          <select id="filter-category"><option value="">All Categories</option></select>
-        </label>
-        <label class="control-field">
-          <span class="field-label">Chain</span>
-          <select id="filter-chain"><option value="">All Chains</option></select>
-        </label>
-        <label class="control-field">
-          <span class="field-label">Gas Tier</span>
-          <select id="filter-gas">
-            <option value="">Any Gas Tier</option>
-            <option value="1">Tier 1 (&lt;$0.05/tx L2 &amp; Alt-L1)</option>
-            <option value="2">Tier 2 ($0.25&ndash;$0.35/tx)</option>
-            <option value="3">Tier 3 (Ethereum / BTC L1)</option>
-          </select>
-        </label>
-        <label class="control-field">
-          <span class="field-label">Sort By</span>
-          <select id="sort-by">
-            <option value="rank">Rank (Implied Value)</option>
-            <option value="ev">Risk-Adjusted EV</option>
-            <option value="tvl">TVL (High &rarr; Low)</option>
-            <option value="change">7d Growth (High &rarr; Low)</option>
-            <option value="odds">12m Launch Odds</option>
-            <option value="gas">Lowest Farm Gas</option>
-            <option value="age">Newest Tracked</option>
-          </select>
-        </label>
-        <button type="button" class="btn-reset hidden" id="btn-reset">Reset</button>
-      </div>
-    </section>
-
-    <section class="filter-summary hidden" id="filter-summary" aria-live="polite"></section>
-
-    <main class="board-card">
-      <div class="table-wrap">
-        <table class="radar-table" id="radar-table">
-          <thead id="radar-thead"></thead>
-          <tbody id="radar-tbody"></tbody>
-        </table>
-      </div>
-    </main>
-
-    <footer class="page-footer">
-      <div id="footer-source">Source: Sealed DefiLlama snapshot</div>
-      <div>DefiLlama records are not proof of non-issuance; ranked rows record no token in the sealed snapshot. Model estimates, not financial advice.</div>
-    </footer>
-  </div>
-
-  <div class="detail-backdrop hidden" id="detail-backdrop">
-    <aside class="detail-sheet" id="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-      <div class="detail-topbar">
-        <span class="kbd-hint">Click any row &middot; &uarr;/&darr; or J/K to step &middot; Esc to close</span>
-        <div class="detail-actions">
-          <button type="button" class="btn-step" id="btn-prev-proto">&larr; Prev</button>
-          <button type="button" class="btn-step" id="btn-next-proto">Next &rarr;</button>
-          <button type="button" class="btn-close" id="btn-close-detail">&times; Close</button>
-        </div>
-      </div>
-      <div class="detail-body" id="detail-body"></div>
-    </aside>
-  </div>
-
-  <script src="../data.js"></script>
-  <script src="app.js"></script>
+<div class="page-shell">
+<header class="masthead">
+<div class="masthead-top">
+<div class="brand-block">
+<div class="eyebrow"><span class="badge-pill badge-ink" id="model-badge">radar-eb-pl-v2</span><span class="sep-dot">&bull;</span><span id="as-of-label">Snapshot —</span><span class="sep-dot">&bull;</span><span>Standalone Pre-Token Launch Valuation &amp; Execution Desk</span></div>
+<h1 class="brand-title">Token Launch Radar</h1>
+<p class="brand-sub">Empirical Bayes category-shrunk power-law valuation calibrated on live DeFi tokens, paired with chain-aware costed farm playbooks for standalone protocols recording no token in the sealed snapshot.</p>
+</div>
+<div class="methodology-card">
+<div class="meth-head"><span class="meth-title">Calibrated Valuation Formula</span><button type="button" class="btn-ghost" id="btn-toggle-model" aria-expanded="false">Category &amp; Survival Tables</button></div>
+<code class="formula-line" id="formula-line">Implied = exp(&alpha; + &beta;&middot;ln(TVL) + &delta;_cat + w_g&middot;g_7d + w_a&middot;age)</code>
+<div class="meth-meta" id="meth-meta">Fitted dynamically on sealed snapshot comparables; client-verified against board.json.</div>
+</div>
+</div>
+<div class="audit-strip" aria-label="Snapshot Universe Accounting">
+<div class="audit-head"><span class="audit-title" id="audit-total-label">Universe Audit: 758 / 758 Protocols Accounted</span><span class="audit-note">178 standalone pre-token rows ranked (40/40 Watchlist + 138 Early &lt;$50M); 20 sub-protocols &ge;$50M, 416 live tokens &amp; 144 noise rows isolated</span></div>
+<div class="audit-bar" id="audit-bar"></div>
+<div class="audit-legend" id="audit-legend"></div>
+</div>
+<section class="kpi-grid" id="kpi-grid" aria-label="Key Radar Metrics"></section>
+<section class="calib-strip" id="calib-strip" aria-label="Empirical Calibration Scatter and LOO-CV Benchmark">
+<div class="calib-box calib-svg-box">
+<div class="calib-head"><span class="calib-title">Empirical Calibration Scatter (n=119 Live Non-CEX DeFi)</span><span class="calib-legend"><span class="dot-leg dot-live"></span>Live Comps <span class="dot-leg dot-watch"></span>Top Watchlist <span class="line-leg"></span>OLS &beta;=0.472 + P25&ndash;P75 Band</span></div>
+<div id="scatter-mount"></div>
+</div>
+<div class="calib-box calib-bench-box">
+<div class="calib-head"><span class="calib-title">Out-of-Sample LOO-CV Benchmark</span><span class="calib-note" id="client-verify-summary">178/178 client-verified</span></div>
+<table class="mini-table" id="loo-table"></table>
+</div>
+</section>
+<section class="diagnostics-drawer hidden" id="diagnostics-drawer" aria-label="Category Shrinkage and Age Hazard">
+<div class="diag-grid">
+<div class="diag-panel"><h3>Empirical Bayes Category Multipliers (&delta;<sub>cat</sub>, k=20)</h3><p class="diag-desc">Sparse categories shrink smoothly toward 1.00&times; to prevent small-sample overfitting.</p><div class="scroll-mini"><table class="mini-table" id="cat-fit-table"></table></div></div>
+<div class="diag-panel"><h3>12-Month Launch Hazard by Tracked Age</h3><p class="diag-desc">Monotone survival S(age) across DefiLlama cohorts estimates forward 12m launch odds.</p><table class="mini-table" id="hazard-table"></table></div>
+</div>
+</section>
+</header>
+<section class="controls-bar" aria-label="Board Filters and Sorting">
+<div class="scope-tabs" id="scope-tabs" role="tablist">
+<button type="button" class="scope-tab active" data-scope="all" role="tab" aria-selected="true">All Standalone <span class="tab-count" id="cnt-all">0</span></button>
+<button type="button" class="scope-tab" data-scope="watchlist" role="tab" aria-selected="false">Watchlist &ge;$50M <span class="tab-count" id="cnt-watch">0</span></button>
+<button type="button" class="scope-tab" data-scope="early" role="tab" aria-selected="false">Early &lt;$50M <span class="tab-count" id="cnt-early">0</span></button>
+<button type="button" class="scope-tab" data-scope="subprotocols" role="tab" aria-selected="false">Sub-Protocols &ge;$50M <span class="tab-count" id="cnt-sub">0</span></button>
+<button type="button" class="scope-tab" data-scope="live" role="tab" aria-selected="false">Live Comps <span class="tab-count" id="cnt-live">0</span></button>
+<button type="button" class="scope-tab" data-scope="excluded" role="tab" aria-selected="false">Excluded Audit <span class="tab-count" id="cnt-excl">0</span></button>
+</div>
+<div class="filter-inputs">
+<label class="control-field"><span class="field-label">Search</span><input type="search" id="filter-search" placeholder="Protocol, slug, chain, strategy..." autocomplete="off"></label>
+<label class="control-field"><span class="field-label">Category</span><select id="filter-category"><option value="">All Categories</option></select></label>
+<label class="control-field"><span class="field-label">Chain</span><select id="filter-chain"><option value="">All Chains</option></select></label>
+<label class="control-field"><span class="field-label">Gas Tier</span><select id="filter-gas"><option value="">Any Gas Tier</option><option value="1">Tier 1 (&lt;$0.05/tx L2 &amp; Alt-L1)</option><option value="2">Tier 2 ($0.25&ndash;$0.35/tx)</option><option value="3">Tier 3 (Ethereum / BTC L1)</option></select></label>
+<label class="control-field"><span class="field-label">Sort By</span><select id="sort-by"><option value="rank">Rank (Implied Value)</option><option value="ev">Risk-Adjusted EV</option><option value="tvl">TVL (High &rarr; Low)</option><option value="change">7d Growth (High &rarr; Low)</option><option value="odds">12m Launch Odds</option><option value="gas">Lowest Farm Gas</option><option value="age">Newest Tracked</option></select></label>
+<button type="button" class="btn-reset hidden" id="btn-reset">Reset</button>
+</div>
+</section>
+<section class="filter-summary hidden" id="filter-summary" aria-live="polite"></section>
+<main class="board-card"><div class="table-wrap"><table class="radar-table" id="radar-table"><thead id="radar-thead"></thead><tbody id="radar-tbody"></tbody></table></div></main>
+<footer class="page-footer"><div id="footer-source">Source: Sealed DefiLlama snapshot</div><div>DefiLlama records are not proof of non-issuance; ranked rows record no token in the sealed snapshot. Model estimates, not financial advice.</div></footer>
+</div>
+<div class="detail-backdrop hidden" id="detail-backdrop">
+<aside class="detail-sheet" id="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+<div class="detail-topbar"><span class="kbd-hint">Click any row &middot; &uarr;/&darr; or J/K to step &middot; Esc to close</span><div class="detail-actions"><button type="button" class="btn-step" id="btn-prev-proto">&larr; Prev</button><button type="button" class="btn-step" id="btn-next-proto">Next &rarr;</button><button type="button" class="btn-close" id="btn-close-detail">&times; Close</button></div></div>
+<div class="detail-body" id="detail-body"></div>
+</aside>
+</div>
+<script src="../data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
