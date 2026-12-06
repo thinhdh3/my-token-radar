@@ -85,13 +85,19 @@ function main(): void {
     process.exit(1);
   }
 
+  const maxDrag = Math.max(...radar.rows.map((r) => r.budget.gas_drag_pct));
+  if (maxDrag > 2.5) {
+    process.stderr.write(`token-radar: max gas drag ${maxDrag}% exceeds 2.5%\n`);
+    process.exit(1);
+  }
+
   const dossierBytes = buildDossier(outputDir, DOSSIER_CAPS);
   writeFileSync(join(outputDir, 'dossier.json'), dossierBytes);
 
   process.stdout.write(
-    `token-radar: ${radar.counts.ranked} standalone ranked (${radar.counts.watchlist}/40 watchlist + ${radar.counts.early} early <$50M) + ${radar.counts.subprotocols} sub-protocols + ${radar.counts.live} live (${radar.counts.live_calibrated} calibrated) + ${radar.counts.excluded} excluded = ${accounted}/${radar.counts.total}\n` +
-      `token-radar: LOO-CV ln-RMSE ${radar.fit.loo_ln_rmse} (vs global ratio ${radar.fit.starter_ln_rmse}, cat ratio ${radar.fit.naive_ln_rmse}), within-3x ${radar.fit.loo_within_3x_pct}% (vs ${radar.fit.starter_within_3x_pct}%), MdAPE ${radar.fit.loo_mdape_pct}%\n` +
-      `token-radar: wrote board.json, data.js, dashboard/ (${dashFiles.length} files), screenshots/ (${shotFiles.length} images), dossier.json (${dossierBytes.length} bytes)\n`,
+    `token-radar: ${radar.counts.ranked} standalone ranked (${radar.counts.watchlist}/40 watchlist + ${radar.counts.early} early <$50M) + ${radar.counts.subprotocols} sub-protocols + ${radar.counts.live} live (${radar.counts.live_calibrated} Huber calibrated, ${radar.fit.downweighted_count} downweighted) + ${radar.counts.excluded} excluded = ${accounted}/${radar.counts.total}\n` +
+    `token-radar: LOO-CV ln-RMSE ${radar.fit.loo_ln_rmse} (OLS ${radar.fit.ols_ln_rmse}, global ${radar.fit.starter_ln_rmse}, cat ${radar.fit.naive_ln_rmse}), within-2x ${radar.fit.loo_within_2x_pct}%, within-3x ${radar.fit.loo_within_3x_pct}%, max gas drag ${maxDrag}%\n` +
+    `token-radar: wrote board.json, data.js, dashboard/ (${dashFiles.length} files), screenshots/ (${shotFiles.length} images), dossier.json (${dossierBytes.length} bytes)\n`,
   );
 }
 

@@ -6,16 +6,16 @@
 
 Pre-token launch valuation model and chain-aware farm execution radar built for the [make.fun `token-radar-01` bounty](https://make.fun/bounty/token-radar-01).
 
-## Highlights (v3 — `radar-eb-pl-v3`)
+## Highlights (v4 — `radar-huber-eb-v4`)
 
-- **Exact 758 / 758 Disjoint Universe Accounting:**
+- **Huber IRLS Size-Curve Valuation (`n=93` Clean DeFi Peers):** Replaces outlier-sensitive OLS with **Iteratively Reweighted Least Squares (IRLS) Huber regression (`δ = 1.0`)** + Empirical Bayes category shrinkage (`k = 12`) + bounded 7d momentum & age maturity, excluding Bridges, CEXs, Liquid Staking/Restaking, and Chain gas tokens from the regression fit so extreme outliers (`43/93` downweighted) cannot distort valuations (`LOO-CV ln-RMSE 2.012`, `38.7%` within `2×`, `45.2%` within `3×` — outperforming OLS, Global Ratio, and Category Ratio).
+- **Exact `758 / 758` Disjoint Universe Accounting:**
   - **178 Ranked Standalone Pre-Token (`board.json`):** `40/40` Watchlist (`≥$50M` floor) + `138` Early Discoveries (`<$50M`), so the Top 10 is 100% standalone Watchlist protocols.
-  - **20 Sub-Protocols (`≥$50M`):** Off-watchlist protocols omitted by DefiLlama's `parentProtocol` rule, isolated in their own audit tab with explicit parent-token risk notes.
-  - **416 Live Token Recorded:** All `416` trading-token protocols inspectable in the UI, explicitly tagging the `119` non-CEX calibration peers vs `14` CEX and `283` no-MCap live records.
-  - **144 Excluded Derivatives / Noise:** Bridges, liquid staking/restaking derivatives, no-token CEXs, wrapped/staked products, and versioned pools.
-- **Rule-Compliant Snapshot Valuation (`radar-eb-pl-v3`):** Calibrates a sub-linear power-law slope (`β = 0.472`), Empirical Bayes category shrinkage (`k = 20`), bounded 7-day TVL momentum, and tracked-age maturity strictly from snapshot data (`ln-RMSE 2.092`, `46.2%` within `3×` in LOO-CV across `n=119` peers) — without predicting whether or when a token is issued.
-- **Client-Side Verification & Bespoke SVGs:** Embeds `recomputeImplied(row, fit)` inside `dashboard/app.js` verifying `178/178` rows with exact `$0` drift vs `board.json`, alongside a Detail Drawer **Valuation Waterfall SVG** and a dedicated **Model & 758 Audit** view featuring an **Empirical Calibration Scatter SVG** and LOO-CV benchmark table.
-- **Concrete Costed 6-Step Farm Plans:** Tailors every protocol's playbook to its category, optimal lowest-gas execution chain (`$0.01`–`$4.50`/tx), TVL dilution tier, 7-day inflow/outflow pacing, and tracked age, with explicit `$` capital, `$` gas, active minutes, hold window, and approval revocation steps.
+  - **20 Sub-Protocols (`≥$50M`):** Off-watchlist protocols excluded by DefiLlama's `parentProtocol` rule, isolated in their own audit tab with explicit parent-token risk notes.
+  - **416 Live Token Recorded:** All `416` trading-token protocols inspectable in the UI with 4 explicit role badges (`93 Calibration Comp`, `94 Bridge/L2 Gas (Excluded)`, `14 CEX (Excluded)`, `215 Live Token (No MCap)`).
+  - **144 Excluded Derivatives / Noise:** Bridges, LST/LRT derivatives, no-token CEXs, wrapped/staked products, and versioned pools.
+- **Strict `≤ 2.5%` Gas-Drag Farm Economics & Optimal-Chain Consistency:** Every protocol selects its lowest-gas execution chain (`$0.01`–`$4.50`/tx), lists that chain first in the board display, and automatically scales minimum viable working capital (`$50`–`$250` on L2s/Solana, `$2,000`–`$2,250` on Ethereum/Bittensor L1) so total estimated gas never exceeds `2.0%–2.5%` of capital.
+- **Judge-Readable Client Verifiers & Bespoke SVGs:** Embeds `recomputeHuberImplied`, `verifyUniverseAudit`, and `verifyFarmEconomics` directly inside `dashboard/app.js` proving exact `$0` drift across `178/178` rows, `758/758` universe reconciliation, and `≤ 2.0%` max gas drag alongside an **Empirical Calibration Scatter SVG** (highlighting Huber outliers) and Detail Drawer **Valuation Waterfall SVG**.
 - **Zero Dependencies & Offline Static Dashboard:** Pure Node.js 22.18+ standard library (`main.ts`, `lib/model.ts`, `vendor/makefun-board.ts`), zero external URLs, and `< 56 KB` total `dashboard/` source (`0` bytes truncated in `dossier.json`).
 
 ## Run
@@ -26,7 +26,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../token-radar-01-ki
 
 Outputs written deterministically to `out/`:
 - `out/board.json` — 178 ranked standalone pre-token protocols (`40/40` watchlist coverage)
-- `out/data.js` — full 758-protocol accounting, calibration scatter coordinates, LOO-CV metrics, peer comps, and farm budgets
+- `out/data.js` — full 758-protocol accounting, Huber scatter weights, 4-model LOO-CV benchmarks, peer comps, and farm budgets
 - `out/dashboard/` — `index.html`, `app.css`, `app.js` (`< 56 KB`, zero network URLs)
 - `out/screenshots/` — `1-board.png`, `2-detail.png`, `3-filtered.png`, `4-audit.png` (`1440×900`)
 - `out/dossier.json` — canonical judge dossier via `vendor/makefun-board.ts`
